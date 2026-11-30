@@ -4,7 +4,7 @@ Date: 2026-11-30
 
 ## Intent
 
-A personal spend tracker for one person on one iPhone. Logging a spend must take one short sentence ("400 cigarettes UPI"), spoken to Siri or typed, so that it actually gets done at the moment of paying. The home view answers two things at a glance: how much is spent this month and how much budget is left.
+A personal spend tracker for one person on one iPhone. Logging a spend must take one short sentence ("50 chocolate UPI"), spoken to Siri or typed, so that it actually gets done at the moment of paying. The home view answers two things at a glance: how much is spent this month and how much budget is left.
 
 Why a web app: a native app installed with a free Apple ID expires every 7 days. A hosted web app never expires and needs no Xcode.
 
@@ -75,13 +75,13 @@ One function used by every way of logging.
   - "upi", "gpay", "phonepe", "paytm" → UPI
   - nothing matched → UPI (the owner's most common source)
 - **Item**: whatever words remain after removing the amount, the source words, and filler ("paid", "for", "with", "using", "rupees", "rs", "on").
-- **Category**: looked up from a word → category table. Seeded with a few (cigarettes → Smoking; vegetables, fruits, biscuits → Groceries). Unknown item → "Other". Changing an entry's category in the app saves that item word to the table, so the next time it is recognised.
+- **Category**: looked up from a word → category table. Seeded with a few (chocolates → Snacks; vegetables, fruits, biscuits → Groceries). Unknown item → "Other". Changing an entry's category in the app saves that item word to the table, so the next time it is recognised.
 
 Examples from the owner:
 
 | Sentence | Amount | Item | Category | Source |
 |---|---|---|---|---|
-| 400 paid for cigarette pack using UPI | 400 | cigarette pack | Smoking | UPI |
+| 400 paid for chocolate bar using UPI | 400 | chocolate bar | Snacks | UPI |
 | 200 paid with credit card on UPI for vegetables | 200 | vegetables | Groceries | Credit card on UPI |
 | 10 paid with cash for biscuits | 10 | biscuits | Groceries | Cash |
 | 700 paid cash for fruits | 700 | fruits | Groceries | Cash |
@@ -90,7 +90,7 @@ Examples from the owner:
 
 All requests carry the secret key in an `Authorization: Bearer` header. Wrong or missing key → 401.
 
-- `POST /api/spend` body `{text}` → parses, stores, returns the entry plus a spoken-style line: "Logged ₹400, Smoking, UPI. ₹6,200 left this month."
+- `POST /api/spend` body `{text}` → parses, stores, returns the entry plus a spoken-style line: "Logged ₹50, Snacks, UPI. ₹6,200 left this month."
 - `GET /api/summary` → month total, budget, remaining, totals by category and by source.
 - `GET /api/spends?month=YYYY-MM` → entries for a month.
 - `PATCH /api/spends/{id}`, `DELETE /api/spends/{id}` → fix or remove an entry.
@@ -109,12 +109,12 @@ Months and days are counted in India time (IST).
 │  spent of ₹20,000            │
 │                              │
 │ ┌──────────────────────────┐ │
-│ │ 400 cigarettes upi    🎤 │ │
+│ │ 50 chocolate upi    🎤 │ │
 │ └──────────────────────────┘ │
 │                              │
 │  By category                 │
 │  Groceries   ₹4,100 / 6,000  │
-│  Smoking     ₹2,400 / 2,000 !│
+│  Snacks     ₹2,400 / 2,000 !│
 │  Other       ₹7,300          │
 │                              │
 │  By source                   │
@@ -122,7 +122,7 @@ Months and days are counted in India time (IST).
 │  CC on UPI ₹1,800            │
 │                              │
 │  Today                       │
-│  ₹400  cigarette pack   UPI  │
+│  ₹400  chocolate bar   UPI  │
 │  ₹10   biscuits         Cash │
 └──────────────────────────────┘
 ```

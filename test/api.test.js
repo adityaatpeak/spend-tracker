@@ -13,7 +13,7 @@ beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM spends'),
     env.DB.prepare('DELETE FROM budgets'),
-    env.DB.prepare("DELETE FROM words WHERE word NOT IN ('cigarette','vegetable','fruit','biscuit')"),
+    env.DB.prepare("DELETE FROM words WHERE word NOT IN ('chocolate','vegetable','fruit','biscuit')"),
   ]);
 });
 
@@ -32,7 +32,7 @@ const setBudget = (category, rupees) =>
   env.DB.prepare('INSERT INTO budgets (category, amount_paise) VALUES (?, ?)').bind(category, rupees * 100).run();
 
 const EXAMPLES = [
-  '400 paid for cigarette pack using UPI',
+  '400 paid for chocolate bar using UPI',
   '200 paid with credit card on UPI for vegetables',
   '10 paid with cash for biscuits',
   '700 paid cash for fruits',
@@ -55,8 +55,8 @@ test('logging a spend stores the parsed parts', async () => {
   const { status, body } = await log(EXAMPLES[0]);
   assert.equal(status, 201);
   assert.equal(body.spend.amount, 400);
-  assert.equal(body.spend.item, 'cigarette pack');
-  assert.equal(body.spend.category, 'Smoking');
+  assert.equal(body.spend.item, 'chocolate bar');
+  assert.equal(body.spend.category, 'Snacks');
   assert.equal(body.spend.source, 'UPI');
   assert.equal(body.spend.raw, EXAMPLES[0]);
   assert.equal(body.spend.createdAt, NOW.toISOString());
@@ -64,11 +64,11 @@ test('logging a spend stores the parsed parts', async () => {
 
 test('reply says what is left when a budget is set', async () => {
   await setBudget('', 20000);
-  assert.equal((await log(EXAMPLES[0])).body.say, 'Logged ₹400, Smoking, UPI. ₹19,600 left this month.');
+  assert.equal((await log(EXAMPLES[0])).body.say, 'Logged ₹400, Snacks, UPI. ₹19,600 left this month.');
 });
 
 test('reply says what is spent when no budget is set', async () => {
-  assert.equal((await log(EXAMPLES[0])).body.say, 'Logged ₹400, Smoking, UPI. ₹400 spent this month.');
+  assert.equal((await log(EXAMPLES[0])).body.say, 'Logged ₹400, Snacks, UPI. ₹400 spent this month.');
   const { body } = await call('GET', '/api/summary');
   assert.equal(body.budget, null);
   assert.equal(body.remaining, null);
@@ -76,11 +76,11 @@ test('reply says what is spent when no budget is set', async () => {
 
 test('reply says how far over budget', async () => {
   await setBudget('', 300);
-  assert.equal((await log(EXAMPLES[0])).body.say, 'Logged ₹400, Smoking, UPI. Over budget by ₹100.');
+  assert.equal((await log(EXAMPLES[0])).body.say, 'Logged ₹400, Snacks, UPI. Over budget by ₹100.');
 });
 
 test('a sentence without an amount stores nothing', async () => {
-  const { status, body } = await log('four hundred cigarettes');
+  const { status, body } = await log('four hundred chocolates');
   assert.equal(status, 400);
   assert.ok(body.say.length > 0);
   assert.equal((await call('GET', '/api/summary')).body.spent, 0);
@@ -169,22 +169,22 @@ test('deleting a spend removes it from the totals', async () => {
 });
 
 test('budgets can be set and cleared', async () => {
-  const put = await call('PUT', '/api/budgets', { overall: 20000, categories: { Smoking: 2000 } });
+  const put = await call('PUT', '/api/budgets', { overall: 20000, categories: { Snacks: 2000 } });
   assert.equal(put.status, 200);
   assert.equal(put.body.overall, 20000);
-  assert.deepEqual(put.body.categories, [{ category: 'Smoking', budget: 2000 }]);
+  assert.deepEqual(put.body.categories, [{ category: 'Snacks', budget: 2000 }]);
   const summary = (await call('GET', '/api/summary')).body;
   assert.equal(summary.remaining, 20000);
-  assert.deepEqual(summary.byCategory, [{ category: 'Smoking', spent: 0, budget: 2000 }]);
+  assert.deepEqual(summary.byCategory, [{ category: 'Snacks', spent: 0, budget: 2000 }]);
 
-  const cleared = await call('PUT', '/api/budgets', { overall: null, categories: { Smoking: null } });
+  const cleared = await call('PUT', '/api/budgets', { overall: null, categories: { Snacks: null } });
   assert.equal(cleared.body.overall, null);
   assert.deepEqual(cleared.body.categories, []);
 });
 
 test('invalid budgets are rejected', async () => {
   assert.equal((await call('PUT', '/api/budgets', { overall: -1 })).status, 400);
-  assert.equal((await call('PUT', '/api/budgets', { categories: { Smoking: 'lots' } })).status, 400);
+  assert.equal((await call('PUT', '/api/budgets', { categories: { Snacks: 'lots' } })).status, 400);
   assert.equal((await call('PUT', '/api/budgets', { categories: { '': 5 } })).status, 400);
 });
 
@@ -205,5 +205,5 @@ test('re-categorising an item with no real word teaches nothing', async () => {
   const { body } = await log('400 for 2 kg');
   await call('PATCH', `/api/spends/${body.spend.id}`, { category: 'Groceries' });
   const words = (await call('GET', '/api/budgets')).body.words.map((w) => w.word);
-  assert.deepEqual(words, ['biscuit', 'cigarette', 'fruit', 'vegetable']);
+  assert.deepEqual(words, ['biscuit', 'chocolate', 'fruit', 'vegetable']);
 });

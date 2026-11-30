@@ -88,7 +88,7 @@ function standing(s) {
 async function addSpend(request, env, now) {
   const body = await readJson(request);
   if (!body || typeof body.text !== 'string') {
-    return fail(400, 'Send the spend as text, like: 400 cigarettes UPI.');
+    return fail(400, 'Send the spend as text, like: 50 chocolate UPI.');
   }
   const parsed = parseSpend(body.text);
   if (parsed.error) return fail(400, parsed.error);

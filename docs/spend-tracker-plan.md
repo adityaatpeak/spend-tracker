@@ -29,7 +29,7 @@
 
 1. A source keyword inside another word ("cashew", "cardamom", "broccoli") must not be read as Cash / Credit card. → Task 1 test.
 2. Amounts written as "1,200", "₹99.50" or "rs 400" must parse to 1200, 99.5 and 400. → Task 1 test.
-3. A sentence with no digits ("four hundred cigarettes", empty text) must return a clean spoken error, never a crash or a ₹0 entry. → Task 1 and Task 2 tests.
+3. A sentence with no digits ("four hundred chocolates", empty text) must return a clean spoken error, never a crash or a ₹0 entry. → Task 1 and Task 2 tests.
 4. A spend at 00:10 IST on the 1st (18:40 UTC the previous day) must count in the new month. → Task 2 test.
 5. With no budget set, summary `remaining` is `null` and the spoken reply reports the amount spent instead of the amount left. → Task 2 test.
 
@@ -62,7 +62,7 @@
 - Produces:
   - `parseSpend(text: string): { amount: number, item: string, source: string } | { error: string }` — `amount` in rupees.
   - `categorize(item: string, words: Record<string, string>): string` — returns a category or `"Other"`.
-  - `keyWord(item: string): string` — the first word of the item, lower-cased, with one trailing "s" removed ("cigarettes pack" → "cigarette"). Used for learning.
+  - `keyWord(item: string): string` — the first word of the item, lower-cased, with one trailing "s" removed ("chocolates pack" → "chocolate"). Used for learning.
   - `SOURCES: string[]` — the four source names in the order above.
 
 - [ ] **Step 1: `git init`, write `package.json` and `.gitignore`**
@@ -74,10 +74,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSpend, categorize, keyWord } from '../src/parse.js';
 
-const words = { cigarette: 'Smoking', vegetable: 'Groceries', fruit: 'Groceries', biscuit: 'Groceries' };
+const words = { chocolate: 'Snacks', vegetable: 'Groceries', fruit: 'Groceries', biscuit: 'Groceries' };
 
 test('owner examples', () => {
-  assert.deepEqual(parseSpend('400 paid for cigarette pack using UPI'), { amount: 400, item: 'cigarette pack', source: 'UPI' });
+  assert.deepEqual(parseSpend('400 paid for chocolate bar using UPI'), { amount: 400, item: 'chocolate bar', source: 'UPI' });
   assert.deepEqual(parseSpend('200 paid with credit card on UPI for vegetables'), { amount: 200, item: 'vegetables', source: 'Credit card on UPI' });
   assert.deepEqual(parseSpend('10 paid with cash for biscuits'), { amount: 10, item: 'biscuits', source: 'Cash' });
   assert.deepEqual(parseSpend('700 paid cash for fruits'), { amount: 700, item: 'fruits', source: 'Cash' });
@@ -104,7 +104,7 @@ test('amount formats', () => {
 });
 
 test('no usable amount is an error', () => {
-  assert.ok(parseSpend('four hundred cigarettes').error);
+  assert.ok(parseSpend('four hundred chocolates').error);
   assert.ok(parseSpend('').error);
   assert.ok(parseSpend('0 nothing').error);
 });
@@ -114,10 +114,10 @@ test('item with nothing left is "unnamed"', () => {
 });
 
 test('categorize and keyWord', () => {
-  assert.equal(categorize('cigarette pack', words), 'Smoking');
+  assert.equal(categorize('chocolate bar', words), 'Snacks');
   assert.equal(categorize('Vegetables', words), 'Groceries');
   assert.equal(categorize('auto fare', words), 'Other');
-  assert.equal(keyWord('Cigarettes pack'), 'cigarette');
+  assert.equal(keyWord('Chocolates bar'), 'chocolate');
 });
 ```
 
@@ -130,7 +130,7 @@ Rules the tests do not fully pin:
 - Source: match whole words only, longest phrase first: "credit card on upi" / "cc on upi" / "cc upi" → Credit card on UPI; "credit card" / "card" / "cc" → Credit card; "cash" → Cash; "upi" / "gpay" / "phonepe" / "paytm" → UPI.
 - Filler words removed from the item (whole words): paid, for, with, using, rupees, rupee, rs, on, by, in, via, of.
 - `categorize` checks each word of the item, lower-cased and with one trailing "s" removed, against `words`; first hit wins.
-- Error text is one spoken-style sentence: "I didn't catch an amount. Try: 400 cigarettes UPI."
+- Error text is one spoken-style sentence: "I didn't catch an amount. Try: 50 chocolate UPI."
 - Input longer than 200 characters → error.
 
 - [ ] **Step 5: Run `npm test`. Expected: PASS.**
@@ -157,7 +157,7 @@ Rules the tests do not fully pin:
   - `Spend = { "id": number, "amount": number, "item": string, "category": string, "source": string, "raw": string, "createdAt": string }`.
 - Schema:
   - `spends(id INTEGER PRIMARY KEY, amount_paise INTEGER NOT NULL, item TEXT NOT NULL, category TEXT NOT NULL, source TEXT NOT NULL, raw TEXT NOT NULL, created_at TEXT NOT NULL)` with an index on `created_at`.
-  - `words(word TEXT PRIMARY KEY, category TEXT NOT NULL)` seeded: cigarette → Smoking; vegetable, fruit, biscuit → Groceries.
+  - `words(word TEXT PRIMARY KEY, category TEXT NOT NULL)` seeded: chocolate → Snacks; vegetable, fruit, biscuit → Groceries.
   - `budgets(category TEXT PRIMARY KEY, amount_paise INTEGER NOT NULL)`; the overall monthly budget is the row with `category = ''`.
 
 - [ ] **Step 1: Write `wrangler.toml` and the migration; apply locally**
@@ -187,11 +187,11 @@ test('IST month boundaries', () => {
 | Test | Assert |
 |---|---|
 | no header / wrong key | `GET /api/summary` → 401 for both; body has no hint which |
-| log a spend | `POST /api/spend {text:'400 paid for cigarette pack using UPI'}` → 201; `spend.amount === 400`, `category === 'Smoking'`, `source === 'UPI'`, `raw` is the sentence |
-| reply with budget | budget row `''` = 20000 rupees, then log 400 → `say === 'Logged ₹400, Smoking, UPI. ₹19,600 left this month.'` |
-| reply without budget | log 400 → `say === 'Logged ₹400, Smoking, UPI. ₹400 spent this month.'`; summary `budget === null`, `remaining === null` |
-| reply over budget | budget 300, log 400 → `say === 'Logged ₹400, Smoking, UPI. Over budget by ₹100.'` |
-| bad sentence | `{text:'four hundred cigarettes'}` → 400, `say` is a non-empty string, `spends` still empty |
+| log a spend | `POST /api/spend {text:'400 paid for chocolate bar using UPI'}` → 201; `spend.amount === 400`, `category === 'Snacks'`, `source === 'UPI'`, `raw` is the sentence |
+| reply with budget | budget row `''` = 20000 rupees, then log 400 → `say === 'Logged ₹400, Snacks, UPI. ₹19,600 left this month.'` |
+| reply without budget | log 400 → `say === 'Logged ₹400, Snacks, UPI. ₹400 spent this month.'`; summary `budget === null`, `remaining === null` |
+| reply over budget | budget 300, log 400 → `say === 'Logged ₹400, Snacks, UPI. Over budget by ₹100.'` |
+| bad sentence | `{text:'four hundred chocolates'}` → 400, `say` is a non-empty string, `spends` still empty |
 | bad body | non-JSON body and missing `text` → 400 |
 | summary totals | log the four owner examples → `spent === 1310`, `today === 1310`, `bySource` has UPI 400, Credit card on UPI 200, Cash 710; `byCategory[0]` is `{category:'Groceries', spent:910, budget:null}` |
 | month boundary | insert a row with `created_at = '2026-10-31T18:40:00.000Z'` and one at `'2026-10-31T18:20:00.000Z'`; summary for a `now` of 2026-11-15 counts only the first |
@@ -237,7 +237,7 @@ The handler takes "now" from an optional third argument or `new Date()` so the m
 | learning | log `'120 auto fare'` (category Other); PATCH `{category:'Travel'}`; then log `'90 auto'` → its category is `'Travel'`; `GET /api/budgets` `words` includes `{word:'auto', category:'Travel'}` |
 | validation | PATCH `{source:'Bitcoin'}` → 400; `{amount: -5}` → 400; `{amount:'abc'}` → 400; `{category:''}` → 400; category longer than 40 characters → 400 |
 | delete | DELETE → 204; second DELETE → 404; summary `spent` drops |
-| budgets | PUT `{overall: 20000, categories: {Smoking: 2000}}` → GET returns them; summary `byCategory` has Smoking with `budget: 2000` even with no Smoking spend; PUT `{overall: null, categories: {Smoking: null}}` clears both |
+| budgets | PUT `{overall: 20000, categories: {Snacks: 2000}}` → GET returns them; summary `byCategory` has Snacks with `budget: 2000` even with no Snacks spend; PUT `{overall: null, categories: {Snacks: null}}` clears both |
 | budget validation | PUT `{overall: -1}` → 400 |
 
 - [ ] **Step 2: Run `npm test`. Expected: FAIL.**
@@ -329,6 +329,6 @@ Numbered, click-by-click instructions for:
 
 - [ ] **Step 3: Owner walkthrough**
 
-With the owner on their iPhone: say "Hey Siri, add spend" → "400 cigarettes UPI" and confirm Siri speaks the reply and the entry shows in the app; run one preset; confirm the widget shows the numbers.
+With the owner on their iPhone: say "Hey Siri, add spend" → "50 chocolate UPI" and confirm Siri speaks the reply and the entry shows in the app; run one preset; confirm the widget shows the numbers.
 
 - [ ] **Step 4: Commit** — `feat: iPhone shortcut guide and widget`

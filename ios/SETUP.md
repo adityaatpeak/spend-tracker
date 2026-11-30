@@ -32,7 +32,7 @@ You need two things from the Mac before you start:
 6. Add the action **Speak Text** and give it the **Dictionary Value**.
 7. Tap **Done**.
 
-Try it: say **"Hey Siri, add spend"**, wait for the prompt, then say **"400 cigarettes UPI"**. Siri should answer with something like "Logged ₹400, Smoking, UPI. ₹6,200 left this month."
+Try it: say **"Hey Siri, add spend"**, wait for the prompt, then say **"50 chocolate UPI"**. Siri should answer with something like "Logged ₹50, Snacks, UPI. ₹6,200 left this month."
 
 What you can say:
 

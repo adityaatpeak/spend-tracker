@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSpend, categorize, keyWord } from '../src/parse.js';
 
-const words = { cigarette: 'Smoking', vegetable: 'Groceries', fruit: 'Groceries', biscuit: 'Groceries' };
+const words = { chocolate: 'Snacks', vegetable: 'Groceries', fruit: 'Groceries', biscuit: 'Groceries' };
 
 test('owner examples', () => {
-  assert.deepEqual(parseSpend('400 paid for cigarette pack using UPI'), { amount: 400, item: 'cigarette pack', source: 'UPI' });
+  assert.deepEqual(parseSpend('400 paid for chocolate bar using UPI'), { amount: 400, item: 'chocolate bar', source: 'UPI' });
   assert.deepEqual(parseSpend('200 paid with credit card on UPI for vegetables'), { amount: 200, item: 'vegetables', source: 'Credit card on UPI' });
   assert.deepEqual(parseSpend('10 paid with cash for biscuits'), { amount: 10, item: 'biscuits', source: 'Cash' });
   assert.deepEqual(parseSpend('700 paid cash for fruits'), { amount: 700, item: 'fruits', source: 'Cash' });
@@ -32,7 +32,7 @@ test('amount formats', () => {
 });
 
 test('no usable amount is an error', () => {
-  assert.ok(parseSpend('four hundred cigarettes').error);
+  assert.ok(parseSpend('four hundred chocolates').error);
   assert.ok(parseSpend('').error);
   assert.ok(parseSpend('0 nothing').error);
   assert.ok(parseSpend('5 ' + 'x'.repeat(200)).error);
@@ -43,10 +43,10 @@ test('item with nothing left is "unnamed"', () => {
 });
 
 test('categorize and keyWord', () => {
-  assert.equal(categorize('cigarette pack', words), 'Smoking');
+  assert.equal(categorize('chocolate bar', words), 'Snacks');
   assert.equal(categorize('Vegetables', words), 'Groceries');
   assert.equal(categorize('auto fare', words), 'Other');
-  assert.equal(keyWord('Cigarettes pack'), 'cigarette');
+  assert.equal(keyWord('Chocolates bar'), 'chocolate');
 });
 
 test('with several numbers, the amount is the price, not the quantity', () => {
@@ -67,25 +67,25 @@ test('Indian comma grouping', () => {
 });
 
 test('card and UPI said together in any order mean credit card on UPI', () => {
-  assert.deepEqual(parseSpend('400 cigarettes credit card UPI'), { amount: 400, item: 'cigarettes', source: 'Credit card on UPI' });
-  assert.deepEqual(parseSpend('400 cigarettes credit card via UPI'), { amount: 400, item: 'cigarettes', source: 'Credit card on UPI' });
-  assert.deepEqual(parseSpend('400 cigarettes UPI credit card'), { amount: 400, item: 'cigarettes', source: 'Credit card on UPI' });
+  assert.deepEqual(parseSpend('400 chocolates credit card UPI'), { amount: 400, item: 'chocolates', source: 'Credit card on UPI' });
+  assert.deepEqual(parseSpend('400 chocolates credit card via UPI'), { amount: 400, item: 'chocolates', source: 'Credit card on UPI' });
+  assert.deepEqual(parseSpend('400 chocolates UPI credit card'), { amount: 400, item: 'chocolates', source: 'Credit card on UPI' });
 });
 
 test('spoken app names count as UPI', () => {
-  assert.deepEqual(parseSpend('400 cigarettes Google Pay'), { amount: 400, item: 'cigarettes', source: 'UPI' });
-  assert.deepEqual(parseSpend('400 cigarettes G Pay'), { amount: 400, item: 'cigarettes', source: 'UPI' });
+  assert.deepEqual(parseSpend('400 chocolates Google Pay'), { amount: 400, item: 'chocolates', source: 'UPI' });
+  assert.deepEqual(parseSpend('400 chocolates G Pay'), { amount: 400, item: 'chocolates', source: 'UPI' });
 });
 
 test('verbs and articles are not part of the item', () => {
   assert.equal(parseSpend('Spent 400 on lunch').item, 'lunch');
-  assert.equal(parseSpend('bought a pack of cigarettes 400').item, 'pack cigarettes');
+  assert.equal(parseSpend('bought a bar of chocolates 400').item, 'bar chocolates');
   assert.equal(parseSpend('paid 400 to Rahul.').item, 'rahul');
 });
 
 test('keyWord skips numbers and units, and can be empty', () => {
   assert.equal(keyWord('2 kg rice'), 'rice');
-  assert.equal(keyWord('pack cigarettes'), 'cigarette');
+  assert.equal(keyWord('pack chocolates'), 'chocolate');
   assert.equal(keyWord('2 kg'), '');
 });
 

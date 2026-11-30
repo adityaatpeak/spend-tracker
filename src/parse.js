@@ -1,7 +1,7 @@
 export const SOURCES = ['UPI', 'Credit card on UPI', 'Credit card', 'Cash'];
 
-const NO_AMOUNT = "I didn't catch an amount. Try: 400 cigarettes UPI.";
-const TOO_LONG = 'That was too long. Keep it short, like: 400 cigarettes UPI.';
+const NO_AMOUNT = "I didn't catch an amount. Try: 50 chocolate UPI.";
+const TOO_LONG = 'That was too long. Keep it short, like: 50 chocolate UPI.';
 
 const CARD = /\b(credit card|card|cc)\b/g;
 const UPI = /\b(upi|gpay|g pay|google pay|phonepe|phone pe|paytm)\b/g;
