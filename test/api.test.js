@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { getPlatformProxy } from 'wrangler';
 import { handle } from '../src/worker.js';
 
-const proxy = await getPlatformProxy();
+// A separate local database, so tests never touch the data `wrangler dev` uses.
+const proxy = await getPlatformProxy({ persist: { path: '.wrangler/test-state/v3' } });
 const env = { ...proxy.env, API_KEY: 'test-key' };
 const NOW = new Date('2026-11-15T06:00:00Z');
 after(() => proxy.dispose());
