@@ -7,6 +7,9 @@ const json = (status, body) =>
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 
+// Every error carries `say`, so the Siri shortcut always has a line to speak.
+const fail = (status, error) => json(status, { error, say: error });
+
 const rupees = (paise) => paise / 100;
 const fmt = (r) => '₹' + r.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
@@ -19,7 +22,7 @@ async function sha256(text) {
 async function authorized(request, env) {
   const header = request.headers.get('Authorization') ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  return (await sha256(token)) === (await sha256(env.API_KEY));
+  return (await sha256(token.trim())) === (await sha256(env.API_KEY.trim()));
 }
 
 const toSpend = (row) => ({
@@ -85,11 +88,10 @@ function standing(s) {
 async function addSpend(request, env, now) {
   const body = await readJson(request);
   if (!body || typeof body.text !== 'string') {
-    const error = 'Send the spend as text, like: 400 cigarettes UPI.';
-    return json(400, { error, say: error });
+    return fail(400, 'Send the spend as text, like: 400 cigarettes UPI.');
   }
   const parsed = parseSpend(body.text);
-  if (parsed.error) return json(400, { error: parsed.error, say: parsed.error });
+  if (parsed.error) return fail(400, parsed.error);
 
   const category = categorize(parsed.item, await wordMap(env.DB));
   const row = await env.DB
@@ -101,7 +103,7 @@ async function addSpend(request, env, now) {
   return json(201, { spend, say });
 }
 
-const bad = (error) => json(400, { error });
+const bad = (error) => fail(400, error);
 const isMoney = (v, min) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= 10_000_000;
 const cleanName = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 
@@ -141,12 +143,13 @@ async function editSpend(id, request, env) {
     .prepare(`UPDATE spends SET ${columns.map((c) => `${c} = ?`).join(', ')} WHERE id = ? RETURNING *`)
     .bind(...columns.map((c) => changes[c]), id)
     .first();
-  if (!row) return json(404, { error: 'Not found' });
+  if (!row) return fail(404, 'That spend no longer exists.');
 
-  if (changes.category && row.item !== 'unnamed') {
+  const word = keyWord(row.item);
+  if (changes.category && word && row.item !== 'unnamed') {
     await env.DB
       .prepare('INSERT INTO words (word, category) VALUES (?, ?) ON CONFLICT (word) DO UPDATE SET category = excluded.category')
-      .bind(keyWord(row.item), changes.category)
+      .bind(word, changes.category)
       .run();
   }
   return json(200, { spend: toSpend(row) });
@@ -154,7 +157,7 @@ async function editSpend(id, request, env) {
 
 async function deleteSpend(id, env) {
   const row = await env.DB.prepare('DELETE FROM spends WHERE id = ? RETURNING id').bind(id).first();
-  return row ? json(204, null) : json(404, { error: 'Not found' });
+  return row ? json(204, null) : fail(404, 'That spend no longer exists.');
 }
 
 async function getBudgets(env) {
@@ -217,16 +220,16 @@ const ROUTES = [
 export async function handle(request, env, now = new Date()) {
   const { pathname } = new URL(request.url);
   if (!pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
-  if (!env.API_KEY) return json(500, { error: 'Server is not configured.' });
-  if (!(await authorized(request, env))) return json(401, { error: 'Unauthorized' });
+  if (!env.API_KEY?.trim()) return fail(500, 'The spend tracker is not set up yet.');
+  if (!(await authorized(request, env))) return fail(401, 'The secret key was not accepted.');
 
   for (const [pattern, methods] of ROUTES) {
     const match = pathname.match(pattern);
     if (!match) continue;
     const handler = methods[request.method];
-    return handler ? handler(match, request, env, now) : json(405, { error: 'Method not allowed' });
+    return handler ? handler(match, request, env, now) : fail(405, 'The spend tracker does not support that request.');
   }
-  return json(404, { error: 'Not found' });
+  return fail(404, 'The spend tracker has no such address.');
 }
 
 export default { fetch: (request, env) => handle(request, env) };

@@ -41,10 +41,11 @@ async function api(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (res.status === 401) {
+    $('key-error').textContent = key ? 'That key was not accepted.' : '';
     show('key');
     throw new Unauthorized('Wrong key');
   }
-  const data = res.status === 204 ? null : await res.json();
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new Error((data && (data.say || data.error)) || 'Something went wrong.');
   return data;
 }
@@ -82,9 +83,14 @@ async function loadHome() {
   try {
     [summary, { spends }] = await Promise.all([api('GET', '/api/summary'), api('GET', '/api/spends')]);
   } catch (err) {
-    if (!(err instanceof Unauthorized)) $('status').textContent = failText(err);
+    if (err instanceof Unauthorized) return;
+    // Show the home view even with nothing loaded, so the message is visible on a cold start.
+    show('home');
+    $('status').className = 'status error';
+    $('status').textContent = failText(err);
     return;
   }
+  store.set(key); // only a key the server accepted is remembered
   show('home');
 
   $('month').textContent = new Date(summary.month + '-01T00:00:00Z').toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' });
@@ -258,8 +264,13 @@ $('budgets-form').addEventListener('submit', async (e) => {
 
 $('key-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  key = $('key-input').value.trim();
-  store.set(key);
+  const typed = $('key-input').value.trim();
+  if (!/^[\x21-\x7e]+$/.test(typed)) {
+    $('key-error').textContent = 'That does not look like the key. Paste it again.';
+    return;
+  }
+  key = typed;
+  $('key-error').textContent = '';
   $('key-input').value = '';
   loadHome();
 });

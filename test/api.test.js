@@ -187,3 +187,23 @@ test('invalid budgets are rejected', async () => {
   assert.equal((await call('PUT', '/api/budgets', { categories: { Smoking: 'lots' } })).status, 400);
   assert.equal((await call('PUT', '/api/budgets', { categories: { '': 5 } })).status, 400);
 });
+
+test('every error reply carries a line Siri can speak', async () => {
+  assert.ok((await call('GET', '/api/summary', undefined, { key: 'nope' })).body.say);
+  assert.ok((await call('GET', '/api/nope')).body.say);
+  assert.ok((await call('DELETE', '/api/summary')).body.say);
+});
+
+test('a stray newline around the key does not lock the owner out', async () => {
+  const res = await handle(
+    new Request('http://test/api/summary', { headers: { Authorization: 'Bearer test-key ' } }),
+    { DB: env.DB, API_KEY: 'test-key\n' }, NOW);
+  assert.equal(res.status, 200);
+});
+
+test('re-categorising an item with no real word teaches nothing', async () => {
+  const { body } = await log('400 for 2 kg');
+  await call('PATCH', `/api/spends/${body.spend.id}`, { category: 'Groceries' });
+  const words = (await call('GET', '/api/budgets')).body.words.map((w) => w.word);
+  assert.deepEqual(words, ['biscuit', 'cigarette', 'fruit', 'vegetable']);
+});

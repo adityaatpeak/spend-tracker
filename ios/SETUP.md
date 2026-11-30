@@ -67,7 +67,7 @@ iOS decides when widgets refresh, usually every 15 minutes or so, so the number 
 On the Mac, in the project folder:
 
 ```bash
-openssl rand -hex 32 > .api-key
+openssl rand -hex 32 | tr -d '\n' > .api-key
 ```
 
 ```bash
