@@ -1,5 +1,5 @@
 // Spends widget for the Scriptable app. Set these two values, then add a small Scriptable widget that runs this script.
-const URL_BASE = 'https://YOUR-WORKER.workers.dev';
+const URL_BASE = 'https://spend-tracker.connectoaditya.workers.dev';
 const KEY = 'PASTE-KEY-HERE';
 
 const inr = (n) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 });

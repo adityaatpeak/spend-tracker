@@ -8,5 +8,5 @@ directory = "./public"
 [[d1_databases]]
 binding = "DB"
 database_name = "spend-tracker"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "22e513f4-db4a-4c38-91ca-7ef9b52a707a"
 migrations_dir = "migrations"

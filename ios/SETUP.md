@@ -2,7 +2,7 @@
 
 You need two things from the Mac before you start:
 
-- **App address:** `https://YOUR-WORKER.workers.dev` (filled in after the first deploy)
+- **App address:** `https://spend-tracker.connectoaditya.workers.dev`
 - **Secret key:** the contents of the `.api-key` file in the project folder. Copy it with:
 
   ```bash
@@ -24,7 +24,7 @@ You need two things from the Mac before you start:
 2. Tap the name at the top and rename it to **Add spend**. This name is what you say to Siri.
 3. Add the action **Dictate Text**. Leave "Stop Listening" on **After Pause**.
 4. Add the action **Get Contents of URL**, then tap the arrow to expand it:
-   - **URL:** `https://YOUR-WORKER.workers.dev/api/spend`
+   - **URL:** `https://spend-tracker.connectoaditya.workers.dev/api/spend`
    - **Method:** POST
    - **Headers:** add one. Key `Authorization`, value `Bearer ` followed by your secret key (one space after "Bearer").
    - **Request Body:** JSON. Add one field of type **Text**, key `text`, value: pick the **Dictated Text** variable.
