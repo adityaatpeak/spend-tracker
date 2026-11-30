@@ -1,4 +1,4 @@
-import { parseSpend, categorize } from './parse.js';
+import { parseSpend, categorize, keyWord, SOURCES } from './parse.js';
 import { istMonth, monthRange, istDayStart } from './month.js';
 
 const json = (status, body) =>
@@ -101,9 +101,117 @@ async function addSpend(request, env, now) {
   return json(201, { spend, say });
 }
 
+const bad = (error) => json(400, { error });
+const isMoney = (v, min) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= 10_000_000;
+const cleanName = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
+
+async function listSpends(request, env, now) {
+  const month = new URL(request.url).searchParams.get('month') ?? istMonth(now);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return bad('month must look like 2026-11.');
+  const { start, end } = monthRange(month);
+  const { results } = await env.DB
+    .prepare('SELECT * FROM spends WHERE created_at >= ? AND created_at < ? ORDER BY created_at DESC, id DESC')
+    .bind(start, end)
+    .all();
+  return json(200, { spends: results.map(toSpend) });
+}
+
+async function editSpend(id, request, env) {
+  const body = await readJson(request);
+  if (!body) return bad('Send the changes as JSON.');
+  const changes = {};
+  if ('amount' in body) {
+    if (!isMoney(body.amount, 0.01)) return bad('amount must be a positive number.');
+    changes.amount_paise = Math.round(body.amount * 100);
+  }
+  if ('item' in body) {
+    if (!(changes.item = cleanName(body.item, 100))) return bad('item must be 1 to 100 characters.');
+  }
+  if ('category' in body) {
+    if (!(changes.category = cleanName(body.category, 40))) return bad('category must be 1 to 40 characters.');
+  }
+  if ('source' in body) {
+    if (!SOURCES.includes(body.source)) return bad(`source must be one of: ${SOURCES.join(', ')}.`);
+    changes.source = body.source;
+  }
+  const columns = Object.keys(changes); // only the fixed names set above, never caller-supplied
+  if (!columns.length) return bad('Nothing to change.');
+
+  const row = await env.DB
+    .prepare(`UPDATE spends SET ${columns.map((c) => `${c} = ?`).join(', ')} WHERE id = ? RETURNING *`)
+    .bind(...columns.map((c) => changes[c]), id)
+    .first();
+  if (!row) return json(404, { error: 'Not found' });
+
+  if (changes.category && row.item !== 'unnamed') {
+    await env.DB
+      .prepare('INSERT INTO words (word, category) VALUES (?, ?) ON CONFLICT (word) DO UPDATE SET category = excluded.category')
+      .bind(keyWord(row.item), changes.category)
+      .run();
+  }
+  return json(200, { spend: toSpend(row) });
+}
+
+async function deleteSpend(id, env) {
+  const row = await env.DB.prepare('DELETE FROM spends WHERE id = ? RETURNING id').bind(id).first();
+  return row ? json(204, null) : json(404, { error: 'Not found' });
+}
+
+async function getBudgets(env) {
+  const [budgets, words, known] = await env.DB.batch([
+    env.DB.prepare('SELECT category, amount_paise FROM budgets ORDER BY category'),
+    env.DB.prepare('SELECT word, category FROM words ORDER BY word'),
+    env.DB.prepare("SELECT category FROM spends UNION SELECT category FROM words UNION SELECT category FROM budgets WHERE category != '' ORDER BY category"),
+  ]);
+  const overall = budgets.results.find((b) => b.category === '');
+  return json(200, {
+    overall: overall ? rupees(overall.amount_paise) : null,
+    categories: budgets.results.filter((b) => b.category !== '').map((b) => ({ category: b.category, budget: rupees(b.amount_paise) })),
+    words: words.results,
+    knownCategories: known.results.map((r) => r.category),
+  });
+}
+
+async function putBudgets(request, env) {
+  const body = await readJson(request);
+  if (!body) return bad('Send the budgets as JSON.');
+  const entries = [];
+  if ('overall' in body) entries.push(['', body.overall]);
+  if ('categories' in body) {
+    if (!body.categories || typeof body.categories !== 'object') return bad('categories must be an object.');
+    for (const [name, value] of Object.entries(body.categories)) {
+      const category = cleanName(name, 40);
+      if (!category) return bad('Category names must be 1 to 40 characters.');
+      entries.push([category, value]);
+    }
+  }
+  if (entries.some(([, v]) => v !== null && !isMoney(v, 0))) return bad('A budget must be a number, or null to remove it.');
+  if (entries.length) {
+    await env.DB.batch(
+      entries.map(([category, value]) =>
+        value === null
+          ? env.DB.prepare('DELETE FROM budgets WHERE category = ?').bind(category)
+          : env.DB
+              .prepare('INSERT INTO budgets (category, amount_paise) VALUES (?, ?) ON CONFLICT (category) DO UPDATE SET amount_paise = excluded.amount_paise')
+              .bind(category, Math.round(value * 100)),
+      ),
+    );
+  }
+  return getBudgets(env);
+}
+
 const ROUTES = [
   [/^\/api\/spend$/, { POST: (m, request, env, now) => addSpend(request, env, now) }],
   [/^\/api\/summary$/, { GET: async (m, request, env, now) => json(200, await summary(env.DB, now)) }],
+  [/^\/api\/spends$/, { GET: (m, request, env, now) => listSpends(request, env, now) }],
+  [
+    /^\/api\/spends\/(\d{1,15})$/,
+    {
+      PATCH: (m, request, env) => editSpend(Number(m[1]), request, env),
+      DELETE: (m, request, env) => deleteSpend(Number(m[1]), env),
+    },
+  ],
+  [/^\/api\/budgets$/, { GET: (m, request, env) => getBudgets(env), PUT: (m, request, env) => putBudgets(request, env) }],
 ];
 
 export async function handle(request, env, now = new Date()) {

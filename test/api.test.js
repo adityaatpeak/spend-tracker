@@ -116,3 +116,73 @@ test('unknown API paths and methods', async () => {
   assert.equal((await call('GET', '/api/nope')).status, 404);
   assert.equal((await call('DELETE', '/api/summary')).status, 405);
 });
+
+test('history lists the month newest first', async () => {
+  await log('10 biscuits cash');
+  await env.DB.prepare("UPDATE spends SET created_at = '2026-11-14T06:00:00.000Z'").run();
+  await log('700 fruits cash');
+  const { body } = await call('GET', '/api/spends');
+  assert.deepEqual(body.spends.map((s) => s.item), ['fruits', 'biscuits']);
+  assert.deepEqual((await call('GET', '/api/spends?month=2026-10')).body.spends, []);
+  assert.equal((await call('GET', '/api/spends?month=garbage')).status, 400);
+});
+
+test('editing amount and source changes the totals', async () => {
+  const { body } = await log(EXAMPLES[0]);
+  const edited = await call('PATCH', `/api/spends/${body.spend.id}`, { amount: 450, source: 'Cash' });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.body.spend.amount, 450);
+  assert.equal(edited.body.spend.source, 'Cash');
+  assert.equal((await call('GET', '/api/summary')).body.spent, 450);
+  assert.equal((await call('PATCH', '/api/spends/999999', { amount: 1 })).status, 404);
+});
+
+test('changing a category teaches the app that word', async () => {
+  const first = await log('120 auto fare');
+  assert.equal(first.body.spend.category, 'Other');
+  await call('PATCH', `/api/spends/${first.body.spend.id}`, { category: 'Travel' });
+  assert.equal((await log('90 auto')).body.spend.category, 'Travel');
+  const { body } = await call('GET', '/api/budgets');
+  assert.ok(body.words.some((w) => w.word === 'auto' && w.category === 'Travel'));
+  assert.ok(body.knownCategories.includes('Travel'));
+});
+
+test('invalid edits are rejected', async () => {
+  const { body } = await log(EXAMPLES[0]);
+  const patch = (b) => call('PATCH', `/api/spends/${body.spend.id}`, b).then((r) => r.status);
+  assert.equal(await patch({ source: 'Bitcoin' }), 400);
+  assert.equal(await patch({ amount: -5 }), 400);
+  assert.equal(await patch({ amount: 'abc' }), 400);
+  assert.equal(await patch({ category: '' }), 400);
+  assert.equal(await patch({ category: 'x'.repeat(41) }), 400);
+  assert.equal(await patch({ item: '' }), 400);
+  assert.equal(await patch({}), 400);
+  assert.equal((await call('GET', '/api/summary')).body.spent, 400);
+});
+
+test('deleting a spend removes it from the totals', async () => {
+  const { body } = await log(EXAMPLES[0]);
+  assert.equal((await call('DELETE', `/api/spends/${body.spend.id}`)).status, 204);
+  assert.equal((await call('DELETE', `/api/spends/${body.spend.id}`)).status, 404);
+  assert.equal((await call('GET', '/api/summary')).body.spent, 0);
+});
+
+test('budgets can be set and cleared', async () => {
+  const put = await call('PUT', '/api/budgets', { overall: 20000, categories: { Smoking: 2000 } });
+  assert.equal(put.status, 200);
+  assert.equal(put.body.overall, 20000);
+  assert.deepEqual(put.body.categories, [{ category: 'Smoking', budget: 2000 }]);
+  const summary = (await call('GET', '/api/summary')).body;
+  assert.equal(summary.remaining, 20000);
+  assert.deepEqual(summary.byCategory, [{ category: 'Smoking', spent: 0, budget: 2000 }]);
+
+  const cleared = await call('PUT', '/api/budgets', { overall: null, categories: { Smoking: null } });
+  assert.equal(cleared.body.overall, null);
+  assert.deepEqual(cleared.body.categories, []);
+});
+
+test('invalid budgets are rejected', async () => {
+  assert.equal((await call('PUT', '/api/budgets', { overall: -1 })).status, 400);
+  assert.equal((await call('PUT', '/api/budgets', { categories: { Smoking: 'lots' } })).status, 400);
+  assert.equal((await call('PUT', '/api/budgets', { categories: { '': 5 } })).status, 400);
+});
