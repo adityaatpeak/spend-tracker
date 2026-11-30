@@ -1,1 +1,115 @@
-placeholder
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spends">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1217" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+<title>Spends</title>
+</head>
+<body>
+
+<main id="view-key" hidden>
+  <h1>Spends</h1>
+  <form id="key-form" class="stack">
+    <label for="key-input">Secret key</label>
+    <input id="key-input" class="field" type="password" autocomplete="off" required>
+    <p class="hint">Paste the key from the .api-key file on your Mac. It is stored only on this phone.</p>
+    <button class="primary" type="submit">Continue</button>
+  </form>
+</main>
+
+<main id="view-home" hidden>
+  <header class="bar">
+    <h1 id="month"></h1>
+    <button id="open-budgets" class="link" type="button">Budgets</button>
+  </header>
+
+  <section class="card hero">
+    <div id="hero-label" class="label"></div>
+    <div id="hero-amount" class="big"></div>
+    <div id="hero-track" class="track" role="img"><div id="hero-fill" class="fill"></div></div>
+    <div class="row muted"><span id="hero-spent"></span><span id="hero-budget"></span></div>
+  </section>
+
+  <form id="add-form" class="entry">
+    <label for="add-input" class="sr">Add a spend</label>
+    <input id="add-input" type="text" placeholder="400 cigarettes upi" maxlength="200" autocomplete="off" autocapitalize="off" enterkeyhint="done">
+    <button class="primary small" type="submit">Add</button>
+  </form>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <section class="card">
+    <h2>By category</h2>
+    <div id="by-category" class="stack"></div>
+  </section>
+
+  <section class="card">
+    <h2>By source</h2>
+    <div id="by-source" class="sources"></div>
+  </section>
+
+  <section>
+    <div class="row head"><h2>Today</h2><span id="today-total"></span></div>
+    <div id="today-list"></div>
+  </section>
+
+  <section id="earlier-section" hidden>
+    <div class="row head"><h2>Earlier this month</h2></div>
+    <div id="earlier-list"></div>
+  </section>
+</main>
+
+<main id="view-edit" hidden>
+  <header class="bar">
+    <button id="edit-cancel" class="link" type="button">Cancel</button>
+    <h1 class="title">Edit spend</h1>
+    <button id="edit-save" class="link strong" type="submit" form="edit-form">Save</button>
+  </header>
+  <p id="edit-raw" class="hint"></p>
+  <form id="edit-form" class="stack">
+    <label for="edit-amount">Amount (₹)</label>
+    <input id="edit-amount" class="field amount" type="text" inputmode="decimal" required>
+    <label for="edit-item">Item</label>
+    <input id="edit-item" class="field" type="text" maxlength="100" required>
+    <label for="edit-category">Category</label>
+    <input id="edit-category" class="field" type="text" maxlength="40" required>
+    <div id="edit-chips" class="chips"></div>
+    <p class="hint">Changing the category teaches the app: the item’s first word goes there next time.</p>
+    <div class="label" id="source-label">Paid with</div>
+    <div id="edit-sources" class="grid2" role="group" aria-labelledby="source-label"></div>
+  </form>
+  <p id="edit-error" class="status error" role="alert"></p>
+  <button id="edit-delete" class="danger" type="button">Delete this spend</button>
+</main>
+
+<main id="view-budgets" hidden>
+  <header class="bar">
+    <button id="budgets-back" class="link" type="button">Back</button>
+    <h1 class="title">Budgets</h1>
+    <span class="spacer"></span>
+  </header>
+  <form id="budgets-form" class="stack">
+    <label for="budget-overall">Monthly budget (₹)</label>
+    <input id="budget-overall" class="field amount" type="text" inputmode="decimal" placeholder="none">
+    <div class="label">Category budgets (optional)</div>
+    <div id="budget-rows" class="card list"></div>
+    <div class="label">Words the app knows</div>
+    <div id="word-rows" class="card list"></div>
+    <p class="hint">New words are added when you change a spend’s category. Anything unknown goes to Other.</p>
+    <p id="budgets-error" class="status error" role="alert"></p>
+    <button class="primary" type="submit">Save</button>
+  </form>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>
