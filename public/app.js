@@ -79,12 +79,11 @@ function goToMonth(delta) {
   loadHome();
 }
 
-function bar(spent, budget, thin) {
+function bar(spent, budget) {
   const over = budget !== null && spent > budget;
-  const pct = budget ? Math.min(100, (spent / budget) * 100) : 0;
   const inner = el('div', { class: 'fill' + (over ? ' over' : '') });
-  inner.style.width = pct + '%';
-  return el('div', { class: 'track' + (thin ? ' thin' : ''), 'aria-hidden': 'true' }, inner);
+  inner.style.width = (budget ? Math.min(100, (spent / budget) * 100) : 0) + '%';
+  return el('div', { class: 'track thin', 'aria-hidden': 'true' }, inner);
 }
 
 function spendRow(s, withDate) {
@@ -94,6 +93,55 @@ function spendRow(s, withDate) {
     el('span', { class: 'amt', text: inr(s.amount) }),
     el('span', { class: 'item', text: s.item }),
     el('span', { class: 'meta', text: meta }));
+}
+
+let data = null; // the last loaded { summary, spends }
+let filter = null; // { kind: 'category' | 'source', value }: narrows the entry list
+const RING = 2 * Math.PI * 27;
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const matches = (s) => !filter || (filter.kind === 'category' ? s.category : s.source) === filter.value;
+
+function setFilter(kind, value) {
+  filter = filter && filter.kind === kind && filter.value === value ? null : { kind, value };
+  render(false);
+  if (filter) $('earlier-section').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+// Count the big number up from zero on a fresh load.
+function countUp(node, to, animate) {
+  if (!animate || calm.matches || to === 0) {
+    node.textContent = inr(to);
+    return;
+  }
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 500);
+    node.textContent = inr(Math.round(to * (1 - (1 - t) ** 3)));
+    if (t < 1) requestAnimationFrame(step);
+    else node.textContent = inr(to);
+  };
+  requestAnimationFrame(step);
+}
+
+function statTile(label, value, sub, over) {
+  return el('div', { class: 'tile' },
+    el('div', { class: 'tile-label', text: label }),
+    el('div', { class: 'tile-value' + (over ? ' over' : ''), text: value }),
+    el('div', { class: 'tile-sub', text: sub || '' }));
+}
+
+// The sentences logged most often this month, offered as one-tap fills for the entry box.
+function quickFills(spends) {
+  const groups = new Map();
+  for (const s of spends) {
+    if (s.item === 'unnamed') continue;
+    const text = `${s.amount} ${s.item} ${s.source.toLowerCase()}`;
+    const g = groups.get(text) || { text, label: `${s.item} ${inr(s.amount)}`, count: 0 };
+    g.count += 1;
+    groups.set(text, g);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count).slice(0, 5);
 }
 
 async function loadHome() {
@@ -110,8 +158,14 @@ async function loadHome() {
     return;
   }
   store.set(key); // only a key the server accepted is remembered
+  data = { summary, spends };
+  if (filter && !spends.some(matches)) filter = null;
   show('home');
+  render(true);
+}
 
+function render(animate) {
+  const { summary, spends } = data;
   shownMonth = summary.month;
   const isCurrent = shownMonth === currentMonth();
   if (isCurrent) viewMonth = null;
@@ -121,53 +175,78 @@ async function loadHome() {
   $('month-next').disabled = isCurrent;
   $('add-form').hidden = !isCurrent; // a new spend is always logged now, in the current month
 
+  // Hero box: the headline number and a ring showing how much of the budget is used.
   const { spent, budget, remaining } = summary;
   const over = remaining !== null && remaining < 0;
   const when = isCurrent ? 'this month' : `in ${monthName}`;
   $('hero-label').textContent = budget === null ? `Spent ${when}` : over ? 'Over budget by' : isCurrent ? 'Left this month' : `Left unspent ${when}`;
-  $('hero-amount').textContent = inr(budget === null ? spent : Math.abs(remaining));
-  $('hero-amount').classList.toggle('over', over);
-  $('hero-track').hidden = budget === null;
-  $('hero-fill').style.width = (budget ? Math.min(100, (spent / budget) * 100) : 0) + '%';
-  $('hero-fill').classList.toggle('over', over);
-  if (budget !== null) $('hero-track').setAttribute('aria-label', `${Math.round((spent / (budget || 1)) * 100)} percent of budget spent`);
-  $('hero-spent').textContent = budget === null ? 'No budget set' : `${inr(spent)} spent`;
-  $('hero-budget').textContent = budget === null ? '' : `of ${inr(budget)}`;
+  countUp($('hero-amount'), budget === null ? spent : Math.abs(remaining), animate);
+  $('hero-sub').textContent = budget === null ? 'No budget set' : `${inr(spent)} spent of ${inr(budget)}`;
+  const used = budget ? spent / budget : 0;
+  $('hero-ring').hidden = budget === null;
+  $('hero-ring').classList.toggle('over', over);
+  $('hero-ring').setAttribute('aria-label', `${Math.round(used * 100)} percent of budget spent`);
+  $('ring-fill').style.strokeDashoffset = String(RING * (1 - Math.min(1, used)));
+  $('ring-text').textContent = Math.round(used * 100) + '%';
 
-  // Pace: what can be spent per day, and where the month ends up at the current rate.
-  const pace = [];
-  if (summary.perDay > 0) pace.push(`${inr(summary.perDay)} a day for ${summary.daysLeft === 1 ? 'today' : `the next ${summary.daysLeft} days`}`);
-  if (summary.projected !== null && spent > 0) pace.push(`on pace for ${inr(summary.projected)}`);
+  // Three small boxes under the hero.
   const paceOver = budget !== null && summary.projected !== null && spent > 0 && summary.projected > budget;
-  const paceText = pace.join(' · ') + (paceOver ? ', over budget' : '');
-  $('hero-pace').textContent = paceText.charAt(0).toUpperCase() + paceText.slice(1);
-  $('hero-pace').classList.toggle('over', paceOver);
-  $('hero-pace').hidden = pace.length === 0;
+  const biggest = spends.reduce((top, s) => (!top || s.amount > top.amount ? s : top), null);
+  const daysInMonth = new Date(Date.UTC(monthDate.getUTCFullYear(), monthDate.getUTCMonth() + 1, 0)).getUTCDate();
+  fill($('stat-tiles'), isCurrent ? [
+    statTile('Today', inr(summary.today)),
+    summary.perDay !== null
+      ? statTile('Per day', inr(summary.perDay), `${summary.daysLeft} ${summary.daysLeft === 1 ? 'day' : 'days'} left`)
+      : statTile('Entries', String(spends.length)),
+    statTile('On pace for', spent > 0 ? inr(summary.projected) : '—', paceOver ? 'over budget' : '', paceOver),
+  ] : [
+    statTile('Entries', String(spends.length)),
+    statTile('Daily average', inr(Math.round(spent / daysInMonth))),
+    statTile('Biggest', biggest ? inr(biggest.amount) : '—', biggest ? biggest.item : ''),
+  ]);
 
-  fill($('by-category'), summary.byCategory.length ? summary.byCategory.map((c) => {
+  const quick = isCurrent ? quickFills(spends) : [];
+  $('quick').hidden = quick.length === 0;
+  fill($('quick'), quick.map((q) => el('button', {
+    class: 'chip', type: 'button', text: q.label,
+    onclick: () => { $('add-input').value = q.text; $('add-input').focus(); },
+  })));
+
+  // Category boxes and source chips: tap one to narrow the list below.
+  const picked = (kind, value) => String(Boolean(filter && filter.kind === kind && filter.value === value));
+  $('category-section').hidden = summary.byCategory.length === 0;
+  fill($('by-category'), summary.byCategory.map((c) => {
     const catOver = c.budget !== null && c.spent > c.budget;
-    const value = c.budget === null ? `${inr(c.spent)} · no budget`
-      : catOver ? `${inr(c.spent)} / ${inr(c.budget)} · over by ${inr(c.spent - c.budget)}`
-      : `${inr(c.spent)} / ${inr(c.budget)}`;
-    const head = el('div', { class: 'row' },
-      el('span', { class: 'cat-name', text: c.category }),
-      el('span', { class: 'cat-value' + (catOver ? ' over strong' : ''), text: value }));
-    return c.budget === null ? el('div', {}, head) : el('div', { class: 'stack' }, head, bar(c.spent, c.budget, true));
-  }) : [el('div', { class: 'empty', text: 'Nothing spent yet this month.' })]);
+    const sub = c.budget === null ? 'no budget' : catOver ? `over by ${inr(c.spent - c.budget)}` : `of ${inr(c.budget)}`;
+    return el('button', { class: 'tile tap', type: 'button', 'aria-pressed': picked('category', c.category), onclick: () => setFilter('category', c.category) },
+      el('div', { class: 'tile-label', text: c.category }),
+      el('div', { class: 'tile-value' + (catOver ? ' over' : ''), text: inr(c.spent) }),
+      el('div', { class: 'tile-sub' + (catOver ? ' over' : ''), text: sub }),
+      ...(c.budget === null ? [] : [bar(c.spent, c.budget)]));
+  }));
 
-  $('by-source').parentElement.hidden = summary.bySource.length === 0;
-  fill($('by-source'), summary.bySource.map((s) => el('div', { text: s.source }, el('strong', { text: inr(s.spent) }))));
+  $('source-section').hidden = summary.bySource.length === 0;
+  fill($('by-source'), summary.bySource.map((s) => el('button', {
+    class: 'chip', type: 'button', 'aria-pressed': picked('source', s.source), onclick: () => setFilter('source', s.source),
+  }, el('span', { text: s.source + ' ' }), el('strong', { text: inr(s.spent) }))));
 
+  // Entries: today and earlier, or one filtered list.
+  const shown = spends.filter(matches);
   const today = istDay(Date.now());
-  const todays = spends.filter((s) => istDay(s.createdAt) === today);
-  const earlier = spends.filter((s) => istDay(s.createdAt) !== today);
+  const todays = shown.filter((s) => istDay(s.createdAt) === today);
+  const earlier = filter || !isCurrent ? shown : shown.filter((s) => istDay(s.createdAt) !== today);
   $('today-total').textContent = inr(summary.today);
   fill($('today-list'), todays.length ? todays.map((s) => spendRow(s, false)) : [el('div', { class: 'empty', text: 'Nothing logged today.' })]);
-  $('today-section').hidden = !isCurrent;
-  $('earlier-title').textContent = isCurrent ? 'Earlier this month' : 'All entries';
-  $('earlier-section').hidden = isCurrent && earlier.length === 0;
+  $('today-section').hidden = !isCurrent || Boolean(filter);
+  $('earlier-title').textContent = filter
+    ? `${filter.value} · ${inr(shown.reduce((sum, s) => sum + s.amount, 0))}`
+    : isCurrent ? 'Earlier this month' : 'All entries';
+  $('clear-filter').hidden = !filter;
+  $('earlier-section').hidden = !filter && isCurrent && earlier.length === 0;
   fill($('earlier-list'), earlier.length ? earlier.map((s) => spendRow(s, true)) : [el('div', { class: 'empty', text: 'Nothing was logged this month.' })]);
 }
+
+$('clear-filter').addEventListener('click', () => { filter = null; render(false); });
 
 $('month-prev').addEventListener('click', () => goToMonth(-1));
 $('month-next').addEventListener('click', () => goToMonth(1));

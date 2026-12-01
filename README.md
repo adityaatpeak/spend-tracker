@@ -2,7 +2,7 @@
 
 A personal spend tracker for one person on one iPhone. Log a spend with one short sentence, spoken to Siri or typed, and see how much of the month's budget is left.
 
-<img src="docs/screenshot.jpg" alt="Home screen showing ₹3,880 left of a ₹5,000 budget, spend by category and source, and today's entries" width="320">
+<img src="docs/screenshot.jpg" alt="Home screen: a blue box showing ₹3,820 left with a ring at 24% of budget, three small boxes for today, per day and pace, the entry box with quick-fill chips, and category boxes" width="320">
 
 ## What it does
 
@@ -10,6 +10,7 @@ A personal spend tracker for one person on one iPhone. Log a spend with one shor
 - **Three ways in:** "Hey Siri, add spend", a text box in the app, or one-tap home-screen shortcuts for repeat purchases.
 - **Payment sources:** UPI, Credit card on UPI, Credit card, Cash. UPI is assumed when none is said.
 - **Budgets:** one monthly budget plus optional budgets per category. Over-budget amounts are highlighted.
+- **Tap to explore:** tap a category box or a payment-source chip to see just those entries; tap a quick-fill chip to reuse a recent spend.
 - **Pace:** shows how much you can spend per day for the rest of the month, and where the month will end up at the current rate. Siri says the daily figure too.
 - **Past months:** each month starts fresh; use the ‹ and › buttons next to the month name to look back at earlier months.
 - **Learns categories:** an unknown item goes to "Other". Change its category once and that word is remembered.

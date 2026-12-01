@@ -38,39 +38,52 @@
     <button id="open-budgets" class="link" type="button">Budgets</button>
   </header>
 
-  <section class="card hero">
-    <div id="hero-label" class="label"></div>
-    <div id="hero-amount" class="big"></div>
-    <div id="hero-track" class="track" role="img"><div id="hero-fill" class="fill"></div></div>
-    <div class="row muted"><span id="hero-spent"></span><span id="hero-budget"></span></div>
-    <div id="hero-pace" class="muted pace"></div>
+  <section class="hero">
+    <div class="hero-text">
+      <div id="hero-label" class="hero-label"></div>
+      <div id="hero-amount" class="big"></div>
+      <div id="hero-sub" class="hero-sub"></div>
+    </div>
+    <svg id="hero-ring" class="ring" viewBox="0 0 64 64" role="img">
+      <circle class="ring-track" cx="32" cy="32" r="27"></circle>
+      <circle id="ring-fill" class="ring-fill" cx="32" cy="32" r="27" transform="rotate(-90 32 32)"></circle>
+      <text id="ring-text" class="ring-text" x="32" y="37" text-anchor="middle"></text>
+    </svg>
   </section>
+
+  <div id="stat-tiles" class="tiles3"></div>
 
   <form id="add-form" class="entry">
+    <span class="entry-icon" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </span>
     <label for="add-input" class="sr">Add a spend</label>
     <input id="add-input" type="text" placeholder="50 chocolate upi" maxlength="200" autocomplete="off" autocapitalize="off" enterkeyhint="done">
-    <button class="primary small" type="submit">Add</button>
+    <button class="send" type="submit" aria-label="Add spend">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
   </form>
+  <div id="quick" class="chips quick" aria-label="Fill in a recent spend"></div>
   <p id="status" class="status" role="status" aria-live="polite"></p>
 
-  <section class="card">
-    <h2>By category</h2>
-    <div id="by-category" class="stack"></div>
+  <section id="category-section" class="stack">
+    <h2>Categories</h2>
+    <div id="by-category" class="grid2"></div>
   </section>
 
-  <section class="card">
-    <h2>By source</h2>
-    <div id="by-source" class="sources"></div>
+  <section id="source-section" class="stack">
+    <h2>Paid with</h2>
+    <div id="by-source" class="chips"></div>
   </section>
 
-  <section id="today-section">
+  <section id="today-section" class="stack">
     <div class="row head"><h2>Today</h2><span id="today-total"></span></div>
-    <div id="today-list"></div>
+    <div id="today-list" class="card list"></div>
   </section>
 
-  <section id="earlier-section" hidden>
-    <div class="row head"><h2 id="earlier-title">Earlier this month</h2></div>
-    <div id="earlier-list"></div>
+  <section id="earlier-section" class="stack" hidden>
+    <div class="row head"><h2 id="earlier-title">Earlier this month</h2><button id="clear-filter" class="link small-link" type="button" hidden>Show all</button></div>
+    <div id="earlier-list" class="card list"></div>
   </section>
 </main>
 
