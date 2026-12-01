@@ -61,6 +61,24 @@ function parseAmount(text) {
 
 // ---- Home ----
 
+// The month on screen, as 'YYYY-MM'. null means the current month.
+let viewMonth = null;
+let shownMonth = '';
+const currentMonth = () => istDay(Date.now()).slice(0, 7);
+
+function shiftMonth(ym, delta) {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+function goToMonth(delta) {
+  const target = shiftMonth(shownMonth || currentMonth(), delta);
+  if (target > currentMonth()) return;
+  viewMonth = target === currentMonth() ? null : target;
+  $('status').textContent = '';
+  loadHome();
+}
+
 function bar(spent, budget, thin) {
   const over = budget !== null && spent > budget;
   const pct = budget ? Math.min(100, (spent / budget) * 100) : 0;
@@ -81,7 +99,8 @@ function spendRow(s, withDate) {
 async function loadHome() {
   let summary, spends;
   try {
-    [summary, { spends }] = await Promise.all([api('GET', '/api/summary'), api('GET', '/api/spends')]);
+    const query = viewMonth ? '?month=' + viewMonth : '';
+    [summary, { spends }] = await Promise.all([api('GET', '/api/summary' + query), api('GET', '/api/spends' + query)]);
   } catch (err) {
     if (err instanceof Unauthorized) return;
     // Show the home view even with nothing loaded, so the message is visible on a cold start.
@@ -93,11 +112,19 @@ async function loadHome() {
   store.set(key); // only a key the server accepted is remembered
   show('home');
 
-  $('month').textContent = new Date(summary.month + '-01T00:00:00Z').toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' });
+  shownMonth = summary.month;
+  const isCurrent = shownMonth === currentMonth();
+  if (isCurrent) viewMonth = null;
+  const monthDate = new Date(shownMonth + '-01T00:00:00Z');
+  const monthName = monthDate.toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' });
+  $('month').textContent = isCurrent ? monthName : `${monthName} ${monthDate.getUTCFullYear()}`;
+  $('month-next').disabled = isCurrent;
+  $('add-form').hidden = !isCurrent; // a new spend is always logged now, in the current month
 
   const { spent, budget, remaining } = summary;
   const over = remaining !== null && remaining < 0;
-  $('hero-label').textContent = budget === null ? 'Spent this month' : over ? 'Over budget by' : 'Left this month';
+  const when = isCurrent ? 'this month' : `in ${monthName}`;
+  $('hero-label').textContent = budget === null ? `Spent ${when}` : over ? 'Over budget by' : isCurrent ? 'Left this month' : `Left unspent ${when}`;
   $('hero-amount').textContent = inr(budget === null ? spent : Math.abs(remaining));
   $('hero-amount').classList.toggle('over', over);
   $('hero-track').hidden = budget === null;
@@ -126,9 +153,14 @@ async function loadHome() {
   const earlier = spends.filter((s) => istDay(s.createdAt) !== today);
   $('today-total').textContent = inr(summary.today);
   fill($('today-list'), todays.length ? todays.map((s) => spendRow(s, false)) : [el('div', { class: 'empty', text: 'Nothing logged today.' })]);
-  $('earlier-section').hidden = earlier.length === 0;
-  fill($('earlier-list'), earlier.map((s) => spendRow(s, true)));
+  $('today-section').hidden = !isCurrent;
+  $('earlier-title').textContent = isCurrent ? 'Earlier this month' : 'All entries';
+  $('earlier-section').hidden = isCurrent && earlier.length === 0;
+  fill($('earlier-list'), earlier.length ? earlier.map((s) => spendRow(s, true)) : [el('div', { class: 'empty', text: 'Nothing was logged this month.' })]);
 }
+
+$('month-prev').addEventListener('click', () => goToMonth(-1));
+$('month-next').addEventListener('click', () => goToMonth(1));
 
 $('add-form').addEventListener('submit', async (e) => {
   e.preventDefault();

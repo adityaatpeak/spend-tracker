@@ -30,7 +30,11 @@
 
 <main id="view-home" hidden>
   <header class="bar">
-    <h1 id="month"></h1>
+    <div class="month-nav">
+      <button id="month-prev" class="link nav" type="button" aria-label="Previous month">‹</button>
+      <h1 id="month"></h1>
+      <button id="month-next" class="link nav" type="button" aria-label="Next month">›</button>
+    </div>
     <button id="open-budgets" class="link" type="button">Budgets</button>
   </header>
 
@@ -58,13 +62,13 @@
     <div id="by-source" class="sources"></div>
   </section>
 
-  <section>
+  <section id="today-section">
     <div class="row head"><h2>Today</h2><span id="today-total"></span></div>
     <div id="today-list"></div>
   </section>
 
   <section id="earlier-section" hidden>
-    <div class="row head"><h2>Earlier this month</h2></div>
+    <div class="row head"><h2 id="earlier-title">Earlier this month</h2></div>
     <div id="earlier-list"></div>
   </section>
 </main>

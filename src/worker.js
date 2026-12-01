@@ -49,8 +49,7 @@ async function wordMap(db) {
   return Object.fromEntries(results.map((r) => [r.word, r.category]));
 }
 
-async function summary(db, now) {
-  const month = istMonth(now);
+async function summary(db, now, month = istMonth(now)) {
   const { start, end } = monthRange(month);
   const [cats, sources, today, budgets] = await db.batch([
     db.prepare('SELECT category, SUM(amount_paise) AS p FROM spends WHERE created_at >= ? AND created_at < ? GROUP BY category').bind(start, end),
@@ -107,9 +106,16 @@ const bad = (error) => fail(400, error);
 const isMoney = (v, min) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= 10_000_000;
 const cleanName = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 
-async function listSpends(request, env, now) {
+// The month a request asks for (default: the current IST month), or null if it is malformed.
+function monthOf(request, now) {
   const month = new URL(request.url).searchParams.get('month') ?? istMonth(now);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return bad('month must look like 2026-11.');
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null;
+}
+const BAD_MONTH = 'month must look like 2026-11.';
+
+async function listSpends(request, env, now) {
+  const month = monthOf(request, now);
+  if (!month) return bad(BAD_MONTH);
   const { start, end } = monthRange(month);
   const { results } = await env.DB
     .prepare('SELECT * FROM spends WHERE created_at >= ? AND created_at < ? ORDER BY created_at DESC, id DESC')
@@ -205,7 +211,12 @@ async function putBudgets(request, env) {
 
 const ROUTES = [
   [/^\/api\/spend$/, { POST: (m, request, env, now) => addSpend(request, env, now) }],
-  [/^\/api\/summary$/, { GET: async (m, request, env, now) => json(200, await summary(env.DB, now)) }],
+  [/^\/api\/summary$/, {
+    GET: async (m, request, env, now) => {
+      const month = monthOf(request, now);
+      return month ? json(200, await summary(env.DB, now, month)) : bad(BAD_MONTH);
+    },
+  }],
   [/^\/api\/spends$/, { GET: (m, request, env, now) => listSpends(request, env, now) }],
   [
     /^\/api\/spends\/(\d{1,15})$/,

@@ -27,6 +27,9 @@ button { cursor: pointer; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .bar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
 .spacer { width: 44px; }
+.month-nav { display: flex; align-items: center; gap: 2px; }
+.nav { min-width: 44px; font-size: 28px; line-height: 1; text-align: center; }
+.nav:disabled { opacity: 0.3; cursor: default; }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .head { padding: 4px 4px 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .muted, .hint { color: var(--muted); font-size: 13px; }

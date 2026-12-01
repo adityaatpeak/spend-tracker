@@ -207,3 +207,20 @@ test('re-categorising an item with no real word teaches nothing', async () => {
   const words = (await call('GET', '/api/budgets')).body.words.map((w) => w.word);
   assert.deepEqual(words, ['biscuit', 'chocolate', 'fruit', 'vegetable']);
 });
+
+test('summary can be asked for an earlier month', async () => {
+  const insert = (at, paise) =>
+    env.DB.prepare("INSERT INTO spends (amount_paise, item, category, source, raw, created_at) VALUES (?, 'x', 'Other', 'UPI', 'x', ?)").bind(paise, at).run();
+  await insert('2026-10-10T06:00:00.000Z', 8900);
+  await log('200 lunch');
+  await setBudget('', 20000);
+
+  const past = (await call('GET', '/api/summary?month=2026-10')).body;
+  assert.equal(past.month, '2026-10');
+  assert.equal(past.spent, 89);
+  assert.equal(past.remaining, 19911);
+  assert.equal(past.today, 0);
+
+  assert.equal((await call('GET', '/api/summary')).body.spent, 200);
+  assert.equal((await call('GET', '/api/summary?month=nope')).status, 400);
+});
