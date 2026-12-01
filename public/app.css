@@ -39,6 +39,8 @@ button { cursor: pointer; }
 .hero { border-radius: 20px; padding: 20px; }
 .big { font-size: 44px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
 .over { color: var(--over); }
+.pace { border-top: 1px solid var(--track); padding-top: 10px; }
+.pace.over { color: var(--over); }
 .track { height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; }
 .track.thin { height: 4px; }
 .fill { height: 100%; border-radius: 5px; background: var(--accent); }

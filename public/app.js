@@ -134,6 +134,16 @@ async function loadHome() {
   $('hero-spent').textContent = budget === null ? 'No budget set' : `${inr(spent)} spent`;
   $('hero-budget').textContent = budget === null ? '' : `of ${inr(budget)}`;
 
+  // Pace: what can be spent per day, and where the month ends up at the current rate.
+  const pace = [];
+  if (summary.perDay > 0) pace.push(`${inr(summary.perDay)} a day for ${summary.daysLeft === 1 ? 'today' : `the next ${summary.daysLeft} days`}`);
+  if (summary.projected !== null && spent > 0) pace.push(`on pace for ${inr(summary.projected)}`);
+  const paceOver = budget !== null && summary.projected !== null && spent > 0 && summary.projected > budget;
+  const paceText = pace.join(' · ') + (paceOver ? ', over budget' : '');
+  $('hero-pace').textContent = paceText.charAt(0).toUpperCase() + paceText.slice(1);
+  $('hero-pace').classList.toggle('over', paceOver);
+  $('hero-pace').hidden = pace.length === 0;
+
   fill($('by-category'), summary.byCategory.length ? summary.byCategory.map((c) => {
     const catOver = c.budget !== null && c.spent > c.budget;
     const value = c.budget === null ? `${inr(c.spent)} · no budget`

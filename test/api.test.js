@@ -64,7 +64,7 @@ test('logging a spend stores the parsed parts', async () => {
 
 test('reply says what is left when a budget is set', async () => {
   await setBudget('', 20000);
-  assert.equal((await log(EXAMPLES[0])).body.say, 'Logged ₹400, Snacks, UPI. ₹19,600 left this month.');
+  assert.equal((await log(EXAMPLES[0])).body.say, 'Logged ₹400, Snacks, UPI. ₹19,600 left this month, ₹1,225 a day.');
 });
 
 test('reply says what is spent when no budget is set', async () => {
@@ -223,4 +223,34 @@ test('summary can be asked for an earlier month', async () => {
 
   assert.equal((await call('GET', '/api/summary')).body.spent, 200);
   assert.equal((await call('GET', '/api/summary?month=nope')).status, 400);
+});
+
+test('summary gives a daily allowance and a month-end projection', async () => {
+  await setBudget('', 20000);
+  await log('400 chocolate');
+  const { body } = await call('GET', '/api/summary'); // NOW is 15 Nov IST: 16 days left counting today, 15 elapsed of 30
+  assert.equal(body.daysLeft, 16);
+  assert.equal(body.perDay, 1225);
+  assert.equal(body.projected, 800);
+});
+
+test('no budget means no daily allowance, but still a projection', async () => {
+  await log('400 chocolate');
+  const { body } = await call('GET', '/api/summary');
+  assert.equal(body.perDay, null);
+  assert.equal(body.projected, 800);
+});
+
+test('an overspent budget leaves nothing per day', async () => {
+  await setBudget('', 300);
+  await log('400 chocolate');
+  assert.equal((await call('GET', '/api/summary')).body.perDay, 0);
+});
+
+test('a past month has no allowance or projection', async () => {
+  await setBudget('', 20000);
+  const { body } = await call('GET', '/api/summary?month=2026-10');
+  assert.equal(body.daysLeft, 0);
+  assert.equal(body.perDay, null);
+  assert.equal(body.projected, null);
 });

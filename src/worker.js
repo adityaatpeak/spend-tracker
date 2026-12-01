@@ -1,5 +1,5 @@
 import { parseSpend, categorize, keyWord, SOURCES } from './parse.js';
-import { istMonth, monthRange, istDayStart } from './month.js';
+import { istMonth, monthRange, istDayStart, istMonthDays } from './month.js';
 
 const json = (status, body) =>
   new Response(body === null ? null : JSON.stringify(body), {
@@ -67,11 +67,20 @@ async function summary(db, now, month = istMonth(now)) {
 
   const spent = rupees(cats.results.reduce((sum, c) => sum + c.p, 0));
   const budget = budgetOf[''] ?? null;
+  const remaining = budget === null ? null : budget - spent;
+
+  // Pace only makes sense for the month in progress. Today counts as a day left and as a day elapsed.
+  const isCurrent = month === istMonth(now);
+  const { day, daysInMonth } = istMonthDays(now);
+  const daysLeft = isCurrent ? daysInMonth - day + 1 : 0;
   return {
     month,
     spent,
     budget,
-    remaining: budget === null ? null : budget - spent,
+    remaining,
+    daysLeft,
+    perDay: !isCurrent || remaining === null ? null : Math.max(0, Math.floor(remaining / daysLeft)),
+    projected: isCurrent ? Math.round((spent / day) * daysInMonth) : null,
     today: rupees(today.results[0].p),
     byCategory,
     bySource: sources.results.map((s) => ({ source: s.source, spent: rupees(s.p) })).sort((a, b) => b.spent - a.spent),
@@ -81,7 +90,7 @@ async function summary(db, now, month = istMonth(now)) {
 function standing(s) {
   if (s.remaining === null) return `${fmt(s.spent)} spent this month.`;
   if (s.remaining < 0) return `Over budget by ${fmt(-s.remaining)}.`;
-  return `${fmt(s.remaining)} left this month.`;
+  return s.perDay > 0 ? `${fmt(s.remaining)} left this month, ${fmt(s.perDay)} a day.` : `${fmt(s.remaining)} left this month.`;
 }
 
 async function addSpend(request, env, now) {
