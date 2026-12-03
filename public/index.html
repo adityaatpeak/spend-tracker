@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Spends">
-<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0F1217" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#EEF3FB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F172A" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/app.css">
@@ -18,6 +18,7 @@
 <body>
 
 <main id="view-key" hidden>
+  <img class="logo" src="/icon.png" alt="" width="72" height="72">
   <h1>Spends</h1>
   <form id="key-form" class="stack">
     <label for="key-input">Secret key</label>
@@ -31,11 +32,11 @@
 <main id="view-home" hidden>
   <header class="bar">
     <div class="month-nav">
-      <button id="month-prev" class="link nav" type="button" aria-label="Previous month">‹</button>
+      <button id="month-prev" class="nav" type="button" aria-label="Previous month">‹</button>
       <h1 id="month"></h1>
-      <button id="month-next" class="link nav" type="button" aria-label="Next month">›</button>
+      <button id="month-next" class="nav" type="button" aria-label="Next month">›</button>
     </div>
-    <button id="open-budgets" class="link" type="button">Budgets</button>
+    <button id="open-budgets" class="pill" type="button">Budgets</button>
   </header>
 
   <section class="hero">

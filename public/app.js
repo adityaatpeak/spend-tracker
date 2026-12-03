@@ -83,16 +83,18 @@ function bar(spent, budget) {
   const over = budget !== null && spent > budget;
   const inner = el('div', { class: 'fill' + (over ? ' over' : '') });
   inner.style.width = (budget ? Math.min(100, (spent / budget) * 100) : 0) + '%';
-  return el('div', { class: 'track thin', 'aria-hidden': 'true' }, inner);
+  return el('div', { class: 'track', 'aria-hidden': 'true' }, inner);
 }
 
 function spendRow(s, withDate) {
   const date = new Date(new Date(s.createdAt).getTime() + IST_MS);
-  const meta = withDate ? `${date.getUTCDate()} ${date.toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' })} · ${s.source}` : s.source;
+  const day = withDate ? `${date.getUTCDate()} ${date.toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' })} · ` : '';
   return el('button', { class: 'spend', type: 'button', onclick: () => openEdit(s) },
-    el('span', { class: 'amt', text: inr(s.amount) }),
-    el('span', { class: 'item', text: s.item }),
-    el('span', { class: 'meta', text: meta }));
+    el('span', { class: 'avatar', 'aria-hidden': 'true', text: (s.category[0] || '?').toUpperCase() }),
+    el('span', { class: 'what' },
+      el('span', { class: 'item', text: s.item }),
+      el('span', { class: 'meta', text: `${day}${s.category} · ${s.source}` })),
+    el('span', { class: 'amt', text: inr(s.amount) }));
 }
 
 let data = null; // the last loaded { summary, spends }
