@@ -82,10 +82,17 @@
     <div id="today-list" class="card list"></div>
   </section>
 
-  <section id="earlier-section" class="stack" hidden>
-    <div class="row head"><h2 id="earlier-title">Earlier this month</h2><button id="clear-filter" class="link small-link" type="button" hidden>Show all</button></div>
-    <div id="earlier-list" class="card list"></div>
-  </section>
+  <button id="open-entries" class="pill wide" type="button" hidden></button>
+</main>
+
+<main id="view-entries" hidden>
+  <header class="bar bar3">
+    <button id="entries-back" class="link" type="button">Back</button>
+    <h1 id="earlier-title" class="title"></h1>
+    <button id="clear-filter" class="link small-link" type="button" hidden>Show all</button>
+  </header>
+  <div id="earlier-list" class="card list"></div>
+  <button id="export" class="pill" type="button" hidden>Export month to Excel</button>
 </main>
 
 <main id="view-edit" hidden>

@@ -69,6 +69,10 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 .nav { flex: none; width: 44px; height: 44px; padding: 0 0 3px; border-radius: 50%; font-size: 24px; line-height: 1; color: var(--accent); }
 .nav:disabled { opacity: 0.35; cursor: default; }
 .pill { min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 600; color: var(--accent); }
+.pill.wide { display: flex; justify-content: space-between; align-items: center; min-height: 54px; padding: 0 18px; border-radius: 18px; font-size: 15px; }
+.bar3 { display: grid; grid-template-columns: 1fr auto 1fr; }
+.bar3 > :first-child { justify-self: start; }
+.bar3 > :last-child { justify-self: end; }
 .link { background: none; border: 0; padding: 0 2px; min-height: 44px; color: var(--accent); }
 .strong { font-weight: 700; }
 .small-link { font-size: 13px; font-weight: 600; }

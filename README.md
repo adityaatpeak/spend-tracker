@@ -13,6 +13,7 @@ A personal spend tracker for one person on one iPhone. Log a spend with one shor
 - **Tap to explore:** tap a category box or a payment-source chip to see just those entries; tap a quick-fill chip to reuse a recent spend.
 - **Pace:** shows how much you can spend per day for the rest of the month, and where the month will end up at the current rate. Siri says the daily figure too.
 - **Past months:** each month starts fresh; use the ‹ and › buttons next to the month name to look back at earlier months.
+- **Entries page and export:** "All entries" on Home opens the month's full list, with a button that exports the month as a CSV file Excel can open.
 - **Learns categories:** an unknown item goes to "Other". Change its category once and that word is remembered.
 - **Home-screen widget:** shows what is left this month, through the free Scriptable app.
 

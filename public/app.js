@@ -27,8 +27,11 @@ const store = {
 };
 let key = store.get();
 
+let listView = 'home'; // the list screen to return to after an edit: 'home' or 'entries'
+
 function show(name) {
-  for (const v of ['key', 'home', 'edit', 'budgets']) $('view-' + v).hidden = v !== name;
+  if (name === 'home' || name === 'entries') listView = name;
+  for (const v of ['key', 'home', 'entries', 'edit', 'budgets']) $('view-' + v).hidden = v !== name;
   window.scrollTo(0, 0);
 }
 
@@ -105,9 +108,9 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 const matches = (s) => !filter || (filter.kind === 'category' ? s.category : s.source) === filter.value;
 
 function setFilter(kind, value) {
-  filter = filter && filter.kind === kind && filter.value === value ? null : { kind, value };
+  filter = { kind, value };
   render(false);
-  if (filter) $('earlier-section').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
+  show('entries');
 }
 
 // Count the big number up from zero on a fresh load.
@@ -162,7 +165,7 @@ async function loadHome() {
   store.set(key); // only a key the server accepted is remembered
   data = { summary, spends };
   if (filter && !spends.some(matches)) filter = null;
-  show('home');
+  show(listView);
   render(true);
 }
 
@@ -235,20 +238,48 @@ function render(animate) {
   // Entries: today and earlier, or one filtered list.
   const shown = spends.filter(matches);
   const today = istDay(Date.now());
-  const todays = shown.filter((s) => istDay(s.createdAt) === today);
-  const earlier = filter || !isCurrent ? shown : shown.filter((s) => istDay(s.createdAt) !== today);
+  const todays = spends.filter((s) => istDay(s.createdAt) === today);
   $('today-total').textContent = inr(summary.today);
   fill($('today-list'), todays.length ? todays.map((s) => spendRow(s, false)) : [el('div', { class: 'empty', text: 'Nothing logged today.' })]);
-  $('today-section').hidden = !isCurrent || Boolean(filter);
+  $('today-section').hidden = !isCurrent;
+  $('open-entries').hidden = spends.length === 0;
+  fill($('open-entries'), [el('span', { text: `All entries (${spends.length})` }), el('span', { 'aria-hidden': 'true', text: '›' })]);
+
+  // The Entries page: the whole month, or just the tapped category or payment source.
   $('earlier-title').textContent = filter
     ? `${filter.value} · ${inr(shown.reduce((sum, s) => sum + s.amount, 0))}`
-    : isCurrent ? 'Earlier this month' : 'All entries';
+    : `${monthName} entries`;
   $('clear-filter').hidden = !filter;
-  $('earlier-section').hidden = !filter && isCurrent && earlier.length === 0;
-  fill($('earlier-list'), earlier.length ? earlier.map((s) => spendRow(s, true)) : [el('div', { class: 'empty', text: 'Nothing was logged this month.' })]);
+  $('export').hidden = spends.length === 0;
+  fill($('earlier-list'), shown.length ? shown.map((s) => spendRow(s, true)) : [el('div', { class: 'empty', text: 'Nothing was logged this month.' })]);
 }
 
 $('clear-filter').addEventListener('click', () => { filter = null; render(false); });
+
+// A leading quote stops Excel from running a cell that starts like a formula.
+function csvCell(value) {
+  let t = String(value);
+  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+
+async function exportMonth() {
+  const rows = [['Date', 'Item', 'Category', 'Paid with', 'Amount (INR)'],
+    ...data.spends.map((s) => [istDay(s.createdAt), s.item, s.category, s.source, s.amount])];
+  const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+  const file = new File([csv], `spends-${shownMonth}.csv`, { type: 'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch { /* share sheet closed */ }
+    return;
+  }
+  const link = el('a', { href: URL.createObjectURL(file), download: file.name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+$('export').addEventListener('click', exportMonth);
+$('open-entries').addEventListener('click', () => { filter = null; render(false); show('entries'); });
+$('entries-back').addEventListener('click', () => { filter = null; render(false); show('home'); });
 
 $('month-prev').addEventListener('click', () => goToMonth(-1));
 $('month-next').addEventListener('click', () => goToMonth(1));
@@ -304,7 +335,7 @@ async function openEdit(spend) {
   } catch { /* suggestions are optional */ }
 }
 
-$('edit-cancel').addEventListener('click', () => show('home'));
+$('edit-cancel').addEventListener('click', () => show(listView));
 
 $('edit-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -399,7 +430,7 @@ $('key-form').addEventListener('submit', (e) => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !$('view-home').hidden) loadHome();
+  if (!document.hidden && !($('view-home').hidden && $('view-entries').hidden)) loadHome();
 });
 
 if (key) loadHome();
